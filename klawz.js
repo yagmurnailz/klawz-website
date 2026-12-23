@@ -2,7 +2,7 @@
 // Same letters, light and film as the app (Letters3D.swift, PolishTap.swift). SHADE is filled in by build.py.
 (() => {
   const home = new URL(".", document.currentScript.src).href;
-  const canvas = document.getElementById("name"), hero = document.getElementById("hero");
+  const canvas = document.getElementById("name"), hero = document.getElementById("hero"), place = document.getElementById("place");
   const still = matchMedia("(prefers-reduced-motion: reduce)"), dark = matchMedia("(prefers-color-scheme: dark)");
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true });
   if (!gl || !window.DecompressionStream) return; // the picture of the name stays
@@ -193,13 +193,14 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
   };
 
   // MARK: the film
-  const FLOOR = -84, END = 3.4;
-  let word = null, began = 0, now = 0, lean = [0, 0], wanted = [0, 0], lens, tall, eye, size;
+  const FLOOR = -70, END = 3.4;
+  let word = null, began = 0, now = 0, lean = [0, 0], wanted = [0, 0], lens, tall, eye, size, above;
   const fit = () => {
     const box = canvas.getBoundingClientRect(), sharp = min(devicePixelRatio || 1, 2); canvas.width = box.width * sharp; canvas.height = box.height * sharp;
-    const shape = box.width / box.height; tall = max(372 / shape, 310); eye = tall / 2 / Math.tan(14 * PI / 180);
-    size = min(1.75, max(.76, (tall / 2 - 70) / 112)); // on a phone there is more room above, so the tap is bigger
-    const f = 1 / Math.tan(14 * PI / 180), near = eye / 10, far = eye * 3; lens = new Float32Array([f / shape, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
+    const shape = box.width / box.height, spot = place.getBoundingClientRect(), one = spot.width / 372; tall = box.height / one; eye = tall / 2 / Math.tan(14 * PI / 180);
+    const middle = [spot.left + spot.width / 2 - box.left, spot.top + spot.height * .42 - box.top]; above = middle[1] / one;
+    size = min(1.15, max(.6, (above - 55) / 110)); // as big as the room above the name allows
+    const f = 1 / Math.tan(14 * PI / 180), near = eye / 10, far = eye * 3; lens = new Float32Array([f / shape, 0, 0, 0, 0, f, 0, 0, 1 - middle[0] / box.width * 2, middle[1] / box.height * 2 - 1, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
     gl.viewport(0, 0, canvas.width, canvas.height);
   };
   const thick = (s, length, neck, bulb, top) => {
@@ -220,20 +221,20 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
   const draw = () => {
     const t = min(began ? (now - began) / 1000 : END, 1e4), film = min(t, END), { paint, night } = word;
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const camera = move(0, 0, -eye), page = mul(camera, move(0, tall * .125, 0)), world = all(page, turnX(.26));
+    const camera = move(0, 0, -eye), page = camera, world = all(page, turnX(.26));
     const use = o => { gl.useProgram(o.p); gl.uniformMatrix4fv(o.at.lens, false, lens); return o.at; };
     const show = (at, shape, place) => { gl.uniformMatrix4fv(at.view, false, place); gl.bindVertexArray(shape.vao); gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_INT, 0); };
     // the word on the page
     const arrived = smooth(film, 2.3, 3.2);
     if (arrived > 0) { gl.depthMask(false); const at = use(print); gl.bindTexture(gl.TEXTURE_2D, word.pic); gl.uniform1f(at.strength, arrived); show(at, wall, all(page, move(4, -7, -26), scale(...word.picSize))); gl.depthMask(true); }
-    const mouth = 55 + (tall / 2 - 155) * .57, drop = mouth - FLOOR;
+    const mouth = above - 80 * size, drop = mouth - FLOOR;
     if (film < END) {
       // Nobody sees the floor, but it hides the letters while they are still under the pool.
       let at = use(round); gl.colorMask(false, false, false, false); gl.uniform1f(at.strength, 0); show(at, flat, all(world, move(0, FLOOR - .6, 0), scale(1500))); gl.colorMask(true, true, true, true);
       const p = puddle(film);
       if (p.spread > 1) { gl.depthMask(false); gl.uniform1f(at.strength, (night ? .55 : .4) * (1 - arrived)); gl.uniform3fv(at.ink, night ? [0, 0, 0] : [.48, .06, .14]); show(at, flat, all(world, move(3, FLOOR - .3, 3), scale(p.spread * p.wide, 1, p.spread * .88))); gl.depthMask(true); }
       at = use(paint); if (!p.gone) show(at, pool, mul(world, move(0, FLOOR, 0)));
-      const away = smooth(film, 2.1, 2.8), slide = (1 - ramp(film, 0, .4)) ** 3 * 160 + away * 40, lift = away * tall;
+      const away = smooth(film, 2.1, 2.8), slide = (1 - ramp(film, 0, .4)) ** 3 * 160 + away * 40, lift = away * above * 1.6;
       if (away < 1) {
         const tap = all(world, move(slide, mouth + lift, 0), scale(size)), grip = all(tap, move(56, PIPE + 35, 0), turnY(.35 + 2.2 * (smooth(film, .15, .6) - smooth(film, 1.4, 1.8))));
         show(at, pipe, tap); show(at, valve, mul(tap, move(56, PIPE, 0))); show(at, knob, grip); show(at, arm, mul(grip, turnZ(PI / 2))); show(at, arm, all(grip, turnY(PI / 2), turnZ(PI / 2)));
@@ -274,3 +275,10 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
   fit(); load();
   window.klawz = { at: s => { seen = false; began = now - s * 1000; draw(); } }; // to look at one moment
 })();
+
+// The three tiles lean towards the pointer.
+document.querySelectorAll(".cards li").forEach(tile => {
+  const lean = (x, y) => { tile.style.setProperty("--px", y); tile.style.setProperty("--py", x); };
+  tile.addEventListener("pointermove", e => { const b = tile.getBoundingClientRect(); lean(((e.clientX - b.left) / b.width - .5) * 14, (.5 - (e.clientY - b.top) / b.height) * 12); }, { passive: true });
+  tile.addEventListener("pointerleave", () => lean(0, 0));
+});
