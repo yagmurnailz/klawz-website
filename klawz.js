@@ -2,7 +2,7 @@
 // Same letters, light and film as the app (Letters3D.swift, ClawRip.swift). SHADE is filled in by build.py.
 (() => {
   const home = new URL(".", document.currentScript.src).href, root = document.documentElement;
-  const still = matchMedia("(prefers-reduced-motion: reduce)"), dark = matchMedia("(prefers-color-scheme: dark)");
+  const still = matchMedia("(prefers-reduced-motion: reduce)"), dark = { get matches() { return root.classList.contains("dark"); } }; // set in the page itself, see build.py
   const { sin, cos, sqrt, abs, min, max, tan, PI } = Math;
   // 4x4, column by column
   const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
@@ -328,10 +328,10 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
   const frame = time => { now = time; began ||= time; for (const k of [0, 1]) lean[k] += (wanted[k] - lean[k]) * .06; draw();
     if (seen && !document.hidden && !still.matches) requestAnimationFrame(frame); else running = false; };
   const run = () => { if (word && !running) { running = true; requestAnimationFrame(frame); } };
-  const load = async () => { try { const night = dark.matches, new_ = await read("klawz", night); if (night !== dark.matches) return; word = new_; draw(); hero.classList.add("live"); run(); } catch (e) { console.warn(e); hero.classList.remove("live"); } named(); };
+  const load = async () => { try { const night = dark.matches, new_ = await read("klawz", night); if (night !== dark.matches) return; word = new_; draw(); hero.classList.add("live"); run(); } catch (e) { console.warn(e); hero.classList.remove("live"); } named(); root.dispatchEvent(new Event("named")); };
   new ResizeObserver(() => { fit(); if (word) { draw(); run(); } }).observe(canvas);
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) run(); }).observe(canvas);
-  document.addEventListener("visibilitychange", run); dark.addEventListener("change", load); still.addEventListener("change", run);
+  document.addEventListener("visibilitychange", run); root.addEventListener("mode", load); still.addEventListener("change", run);
   addEventListener("pointermove", e => { wanted = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; }, { passive: true });
   canvas.addEventListener("click", () => { if (!still.matches) play(); }); // once more
   fit(); load();

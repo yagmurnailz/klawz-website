@@ -1,12 +1,12 @@
-:root{color-scheme:light dark;--paper:#fbe4e7;--top:#f5c9d0;--card:#fff5f4;--ink:#2c0710;--soft:#2c0710b8;--accent:#a3092a;--on:#fff6f5;--rim:#ebb0ba;--shade:#7a0f2433}
-@media(prefers-color-scheme:dark){:root{--paper:#0c070e;--top:#1b1220;--card:#1c1320;--ink:#f8f0f6;--soft:#f8f0f6ab;--accent:#e6d3f0;--on:#1c0d1e;--rim:#4a3a56;--shade:#000b}}
+:root{color-scheme:light;--paper:#fbe4e7;--top:#f5c9d0;--card:#fff5f4;--ink:#2c0710;--soft:#2c0710b8;--accent:#a3092a;--on:#fff6f5;--rim:#ebb0ba;--shade:#7a0f2433}
+:root.dark{color-scheme:dark;--paper:#0c070e;--top:#1b1220;--card:#1c1320;--ink:#f8f0f6;--soft:#f8f0f6ab;--accent:#e6d3f0;--on:#1c0d1e;--rim:#4a3a56;--shade:#000b}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%;overflow-x:clip}
 /* The same paper as in the app. The words are drawn (letters.swift), so this font is only for the few signs that are not. */
 body{margin:0;position:relative;overflow-x:clip;color:var(--ink);background:var(--paper) linear-gradient(var(--top),var(--paper)) 0 0/100% 1100px no-repeat;font:19px/1.4 ui-serif,Georgia,serif}
-@media(prefers-color-scheme:light){body:before{content:"";position:absolute;inset:0;z-index:-1;background:url(art/paper-grain.png);opacity:.5;mix-blend-mode:multiply}}
+:root:not(.dark) body:before{content:"";position:absolute;inset:0;z-index:-1;background:url(art/paper-grain.png);opacity:.5;mix-blend-mode:multiply}
 a{color:inherit}img{display:block;max-width:100%}h1,h2,p,ul{margin:0;padding:0;font-weight:400}
 [lang]{display:none}html[data-l=en] [lang=en],html[data-l=tr] [lang=tr],html[data-l=ru] [lang=ru],html[data-l=kk] [lang=kk]{display:block}
-.night{display:none}@media(prefers-color-scheme:dark){.day{display:none}.night{display:block}}
+.night{display:none}.dark .day{display:none}.dark .night{display:block}
 .t svg{display:block;height:1.04em;width:auto;max-width:100%;overflow:visible;fill:currentColor}.t svg+svg{margin-top:.04em}
 .said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
@@ -23,7 +23,7 @@ box-shadow:inset 0 2px 1px var(--glint),inset 0 -9px 13px -8px var(--under),0 2p
 .pill+.pill{animation-delay:-1.1s}.pill svg{filter:drop-shadow(0 1px 0 var(--glint))}
 .pill.main{color:var(--on);background:var(--main);--glint:var(--mainglint);--under:var(--mainunder);--side1:var(--main1);--side2:var(--main2);--side3:var(--main3)}.pill.main svg{filter:none}
 :root{--main:linear-gradient(170deg,#c92a47,#a3092a 50%,#86041f);--mainglint:#ffc3cb;--mainunder:#5e001470;--main1:#b01f3b;--main2:#94142e;--main3:#780b22}
-@media(prefers-color-scheme:dark){:root{--main:linear-gradient(170deg,#fbf2ff,#e6d3f0 50%,#c9afd8);--mainglint:#fff;--mainunder:#7a5a8f80;--main1:#a68bb6;--main2:#87709a;--main3:#66527a}.pill svg{filter:none}}
+:root.dark{--main:linear-gradient(170deg,#fbf2ff,#e6d3f0 50%,#c9afd8);--mainglint:#fff;--mainunder:#7a5a8f80;--main1:#a68bb6;--main2:#87709a;--main3:#66527a}.dark .pill svg{filter:none}
 a.pill{transition:translate .15s}a.pill:active{translate:0 4px}@media(prefers-reduced-motion:reduce){.pill{animation:none}}
 
 .board{position:relative;height:min(100svh,960px);overflow:hidden;display:grid;grid-template-columns:1fr 1fr;gap:16px;-webkit-mask:linear-gradient(transparent,#000 9%,#000 91%,transparent);mask:linear-gradient(transparent,#000 9%,#000 91%,transparent)}
@@ -35,7 +35,7 @@ a.pill{transition:translate .15s}a.pill:active{translate:0 4px}@media(prefers-re
 .cards{position:relative;list-style:none;max-width:1160px;margin:80px auto 0;padding:0 40px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px}
 /* Thick, soft tiles with light from the top left. They sway like the name and lean to the pointer. */
 :root{--tile:linear-gradient(150deg,#fffaf9,#fdecec 48%,#f7d6dc);--glint:#fff;--under:#d98c9c55;--side1:#f2c0c9;--side2:#e6a7b3;--side3:#d78f9e}
-@media(prefers-color-scheme:dark){:root{--tile:linear-gradient(150deg,#3f3148,#271c2d 48%,#1a121f);--glint:#ffffff4d;--under:#0008;--side1:#54425f;--side2:#3c2e45;--side3:#271c2e}}
+:root.dark{--tile:linear-gradient(150deg,#3f3148,#271c2d 48%,#1a121f);--glint:#ffffff4d;--under:#0008;--side1:#54425f;--side2:#3c2e45;--side3:#271c2e}
 .cards li{perspective:900px;animation:lean 7.6s ease-in-out infinite}.cards li:nth-child(2){animation-delay:-1.1s}.cards li:nth-child(3){animation-delay:-2.2s}
 @keyframes lean{0%,100%{--y:-7deg}50%{--y:7deg}}@property --y{syntax:"<angle>";inherits:true;initial-value:0deg}
 .cards li>div{height:100%;padding:34px 30px 42px;border-radius:36px;background:var(--tile);transform-style:preserve-3d;transform:rotateX(calc(4deg + var(--px,0)*1deg)) rotateY(calc(var(--y) + var(--py,0)*1deg));transition:--px .3s,--py .3s;
@@ -55,6 +55,12 @@ footer{margin-top:90px;font-size:17px;color:var(--soft)}footer a{display:inline-
 
 /* The opening. The empty page shows until the film has its first picture. If that never comes, it goes away by itself. */
 #opening{display:none;position:fixed;inset:0;width:100%;height:100%;z-index:9;cursor:pointer;background:linear-gradient(to bottom right,#fbe2e5,#f6cfd5,#e9a3b0)}
-@media(prefers-color-scheme:dark){#opening{background:linear-gradient(to bottom right,#261a2c,#120b15,#080409)}}
+.dark #opening{background:linear-gradient(to bottom right,#261a2c,#120b15,#080409)}
 .opening #opening{display:block;animation:giveup .4s 5s forwards}#opening.live{background:none;animation:none!important}#opening.away{opacity:0;transition:opacity .45s ease-in-out;pointer-events:none}
 @keyframes giveup{to{opacity:0;visibility:hidden}}
+
+/* Day or night. A small round tile like the buttons, that goes down when pressed. */
+.flip{position:absolute;top:22px;right:24px;z-index:5;width:50px;height:50px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--accent);background:var(--tile);-webkit-tap-highlight-color:transparent;transition:translate .15s;
+box-shadow:inset 0 2px 1px var(--glint),inset 0 -8px 12px -8px var(--under),0 2px 0 var(--side1),0 4px 0 var(--side2),0 6px 0 var(--side3),0 18px 20px -8px var(--shade)}
+.flip svg{width:28px;fill:currentColor}.flip:active{translate:0 4px}.flip:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.45s}
