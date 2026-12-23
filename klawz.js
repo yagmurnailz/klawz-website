@@ -220,13 +220,13 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
   const draw = () => {
     const t = min(began ? (now - began) / 1000 : END, 1e4), film = min(t, END), { paint, night } = word;
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const camera = move(0, 0, -eye), page = mul(camera, move(0, tall * .075, 0)), world = all(page, turnX(.26));
+    const camera = move(0, 0, -eye), page = mul(camera, move(0, tall * .125, 0)), world = all(page, turnX(.26));
     const use = o => { gl.useProgram(o.p); gl.uniformMatrix4fv(o.at.lens, false, lens); return o.at; };
     const show = (at, shape, place) => { gl.uniformMatrix4fv(at.view, false, place); gl.bindVertexArray(shape.vao); gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_INT, 0); };
     // the word on the page
     const arrived = smooth(film, 2.3, 3.2);
     if (arrived > 0) { gl.depthMask(false); const at = use(print); gl.bindTexture(gl.TEXTURE_2D, word.pic); gl.uniform1f(at.strength, arrived); show(at, wall, all(page, move(4, -7, -26), scale(...word.picSize))); gl.depthMask(true); }
-    const mouth = 62 + (tall / 2 - 155) * .57, drop = mouth - FLOOR;
+    const mouth = 55 + (tall / 2 - 155) * .57, drop = mouth - FLOOR;
     if (film < END) {
       // Nobody sees the floor, but it hides the letters while they are still under the pool.
       let at = use(round); gl.colorMask(false, false, false, false); gl.uniform1f(at.strength, 0); show(at, flat, all(world, move(0, FLOOR - .6, 0), scale(1500))); gl.colorMask(true, true, true, true);
