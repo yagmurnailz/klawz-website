@@ -13,7 +13,6 @@
   const turnZ = a => new Float32Array([cos(a), sin(a), 0, 0, -sin(a), cos(a), 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   const all = (...m) => m.reduce(mul);
 
-
   // MARK: drawing 3D letters into one canvas
   const letters3D = gl => {
   const build = (vertex, fragment) => {
@@ -170,8 +169,7 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
         float d = abs(x) - w - rough;
         if (d < t.away) t = Tear(d, s, w, k); }
       return t; }
-    float sparkle(vec2 d, float size) { d = abs(d) / size; return smoothstep(1.03, .9, sqrt(d.x + 1e-4) + sqrt(d.y + 1e-4)); }
-    // The whole page: paper, the K with its shadow, two sparkles.
+    // The whole page: paper, the K with its shadow.
     vec3 wholePage(vec2 q, out float onK) {
       bool n = night > .5; vec2 at = q + corner(); float g = sat((at.x / page.x + at.y / page.y) * .5);
       vec3 a = n ? vec3(.150, .102, .172) : vec3(.984, .886, .898), b = n ? vec3(.072, .044, .084) : vec3(.965, .812, .835), c = n ? vec3(.030, .014, .036) : vec3(.914, .639, .690);
@@ -181,8 +179,6 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
       if (letter(at + vec2(-9, -16), 7.).a > 0.) for (int i = 0; i < 12; i++) { float r = sqrt((float(i) + .5) / 12.) * 24., turn = float(i) * 2.4; shade += letter(at + vec2(-9, -16) + r * vec2(cos(turn), sin(turn)), 4.).a; }
       col *= 1. - shade / 12. * (n ? .75 : .36);
       vec4 k = letter(at, 0.); onK = k.a; col = col * (1. - k.a) + k.rgb;
-      float s = sat((time - 1.02) / .3); s *= 1. + .5 * sin(s * 3.14159265);
-      if (s > 0.) col = mix(col, vec3(1), max(sparkle(q - vec2(402, 392), 34. * s + .01), sparkle(q - vec2(440, 448), 16. * s + .01)));
       return col; }
     // The page with its torn edges: a pale rough rim, curled flaps, and shadows.
     vec3 paper(vec2 q, Tear t) {
@@ -300,7 +296,6 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
   // The blurred word behind the word.
   const print = build(`in vec3 place, facing; uniform mat4 view, lens; out vec2 at; void main() { at = facing.xy * 0.5 + 0.5; gl_Position = lens * view * vec4(place, 1.0); }`,
     `in vec2 at; uniform sampler2D pic; uniform float strength; out vec4 colour; void main() { colour = texture(pic, at) * strength; }`);
-
 
   let word = null, began = 0, now = 0, lean = [0, 0], wanted = [0, 0], lens, tall, eye;
   const fit = () => {
