@@ -1,18 +1,9 @@
-// The moving 3D name on klawz.app: polish drips from a tap, makes a pool, and "Klawz" rises out of it.
-// Same letters, light and film as the app (Letters3D.swift, PolishTap.swift). SHADE is filled in by build.py.
+// The moving 3D name on klawz.app, and the opening: the K lands and four claws tear the page open.
+// Same letters, light and film as the app (Letters3D.swift, ClawRip.swift). SHADE is filled in by build.py.
 (() => {
-  const home = new URL(".", document.currentScript.src).href;
-  const canvas = document.getElementById("name"), hero = document.getElementById("hero"), place = document.getElementById("place");
+  const home = new URL(".", document.currentScript.src).href, root = document.documentElement;
   const still = matchMedia("(prefers-reduced-motion: reduce)"), dark = matchMedia("(prefers-color-scheme: dark)");
-  const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true });
-  if (!gl || !window.DecompressionStream) return; // the picture of the name stays
-  hero.classList.add("live");
-
-  // MARK: numbers
-  const ramp = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
-  const smooth = (t, a, b) => { const p = ramp(t, a, b); return p * p * (3 - 2 * p); };
-  const bump = (x, m, w) => Math.exp(-(((x - m) / w) ** 4));
-  const { sin, cos, exp, sqrt, abs, min, max, PI } = Math;
+  const { sin, cos, sqrt, abs, min, max, tan, PI } = Math;
   // 4x4, column by column
   const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
   const move = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
@@ -22,7 +13,9 @@
   const turnZ = a => new Float32Array([cos(a), sin(a), 0, 0, -sin(a), cos(a), 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   const all = (...m) => m.reduce(mul);
 
-  // MARK: drawing
+
+  // MARK: drawing 3D letters into one canvas
+  const letters3D = gl => {
   const build = (vertex, fragment) => {
     const p = gl.createProgram();
     for (const [kind, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
@@ -31,7 +24,7 @@
       gl.attachShader(p, s);
     }
     gl.bindAttribLocation(p, 0, "place"); gl.bindAttribLocation(p, 1, "facing"); gl.linkProgram(p);
-    const at = {}; for (const n of ["view", "lens", "strength", "ink"]) at[n] = gl.getUniformLocation(p, n);
+    const at = {}; for (const n of ["view", "lens", "strength", "ink", "time", "night", "page", "unit", "K", "chances"]) at[n] = gl.getUniformLocation(p, n);
     return { p, at };
   };
   const body = `in vec3 place, facing; uniform mat4 view, lens; out vec3 n, w;
@@ -95,12 +88,6 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
     void main() { vec3 a = normalize(n), v = normalize(-w); float d = dot(a, v); if (d < 0.0) a = normalize(a - v * d * 1.02);
       vec3 c = clamp(klawzShade${night ? "Night" : "Day"}(a, v, 0.0), 0.0, 1.0);
       colour = vec4(mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)), 1.0); }`);
-  // Shadows: a soft round one under the pool, and the blurred word behind the word.
-  const round = build(`in vec3 place, facing; uniform mat4 view, lens; out vec2 at; void main() { at = facing.xy; gl_Position = lens * view * vec4(place, 1.0); }`,
-    `in vec2 at; uniform float strength; uniform vec3 ink; out vec4 colour; void main() { float a = pow(max(0.0, 1.0 - length(at)), 1.4) * strength; colour = vec4(ink * a, a); }`);
-  const print = build(`in vec3 place, facing; uniform mat4 view, lens; out vec2 at; void main() { at = facing.xy * 0.5 + 0.5; gl_Position = lens * view * vec4(place, 1.0); }`,
-    `in vec2 at; uniform sampler2D pic; uniform float strength; out vec4 colour; void main() { colour = texture(pic, at) * strength; }`);
-
   class Shape {
     constructor() { this.vao = gl.createVertexArray(); this.points = gl.createBuffer(); this.order = gl.createBuffer(); this.count = 0;
       gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.points); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.order);
@@ -108,56 +95,10 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
     fill(points, order) { gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.points); gl.bufferData(gl.ARRAY_BUFFER, points, gl.DYNAMIC_DRAW);
       if (order !== this.last) { gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW); this.last = order; this.count = order.length; } return this; }
   }
-  const orders = {};
-  const grid = (rows, sides) => orders[rows + "x" + sides] ??= (() => {
-    const o = new Uint32Array((rows - 1) * sides * 6); let k = 0;
-    for (let i = 0; i < rows - 1; i++) for (let j = 0; j < sides; j++) { const a = i * (sides + 1) + j, b = a + sides + 1; o.set([a, a + 1, b, a + 1, b + 1, b], k); k += 6; }
-    return o; })();
-  // An outline [how far out, how high], from top to bottom, turned around the middle.
-  const turned = (shape, line, sides = 40) => {
-    const p = new Float32Array(line.length * (sides + 1) * 6); let k = 0;
-    line.forEach(([r, y], i) => {
-      const a = line[max(i - 1, 0)], b = line[min(i + 1, line.length - 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, ox = l ? -dy / l : 1, oy = dx / l;
-      for (let j = 0; j <= sides; j++) { const s = j / sides * 2 * PI, c = cos(s), z = sin(s); p[k++] = c * r; p[k++] = y; p[k++] = z * r; p[k++] = c * ox; p[k++] = oy; p[k++] = z * ox; }
-    });
-    return shape.fill(p, grid(line.length, sides));
-  };
-  const hanging = (shape, from, length, radius) => {
-    const line = []; for (let i = 0; i <= 90; i++) { const s = from + (length - from) * (1 - (1 - i / 90) ** 1.5); line.push([max(0, radius(s)), -s]); }
-    return turned(shape, line, 32);
-  };
-  const rounded = corners => {
-    const out = [];
-    for (let i = 0; i < corners.length - 1; i++) { const a = corners[max(i - 1, 0)], b = corners[i], c = corners[i + 1], d = corners[min(i + 2, corners.length - 1)];
-      for (let s = 0; s < 10; s++) { const t = s / 10; out.push([0, 1].map(k => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3))); out.at(-1)[0] = max(0, out.at(-1)[0]); } }
-    return [...out, corners.at(-1)];
-  };
-
-  // MARK: the tap
-  const BEND = 27, PIPE = 46; // the mouth is at zero
-  const pipe = (() => {
-    const path = []; for (let x = 420; x > BEND; x -= 2) path.push([x, PIPE]);
-    for (let i = 0; i <= 24; i++) { const a = i / 24 * PI / 2; path.push([BEND - sin(a) * BEND, PIPE - BEND + cos(a) * BEND]); }
-    for (let i = 1; i <= 19; i++) path.push([0, PIPE - BEND - i]);
-    const end = path.length - 1, wide = path.map(([x, y], i) => { const left = end - i;
-      return 9.5 + 4.2 * bump(left, 9, 4.5) + 1.5 * bump(left, 17, 2) + (y === PIPE ? 4 * bump(x, 82, 4) + 2.4 * bump(x, 33, 2.6) : 0) + (left < 3 ? sqrt(max(0, 1 - ((3 - left) / 3) ** 2)) * 3 - 3 : 0); });
-    const sides = 40, p = new Float32Array(path.length * (sides + 1) * 6); let k = 0;
-    path.forEach(([x, y], i) => { const a = max(i - 1, 0), b = min(i + 1, end), dx = path[b][0] - path[a][0], dy = path[b][1] - path[a][1], l = Math.hypot(dx, dy), tx = dx / l, ty = dy / l, slope = (wide[b] - wide[a]) / l;
-      for (let j = 0; j <= sides; j++) { const s = j / sides * 2 * PI, ox = -ty * cos(s), oy = tx * cos(s), oz = sin(s), nx = ox - tx * slope, ny = oy - ty * slope, m = Math.hypot(nx, ny, oz);
-        p.set([x + ox * wide[i], y + oy * wide[i], oz * wide[i], nx / m, ny / m, oz / m], k); k += 6; } });
-    return new Shape().fill(p, grid(path.length, sides));
-  })();
-  const valve = turned(new Shape(), rounded([[0, 36], [5, 34], [6, 26], [11, 23], [11, 20], [8, 18], [8.5, 15], [13, 10], [16.5, 0], [13, -11], [0, -15]]));
-  const arm = turned(new Shape(), rounded([[0, 25], [4.5, 24], [6, 20], [4.5, 16], [2.9, 13], [3.4, 4], [3.4, -4], [2.9, -13], [4.5, -16], [6, -20], [4.5, -24], [0, -25]]));
-  const knob = turned(new Shape(), rounded([[0, 8], [6, 5], [7.5, 0], [6, -5], [0, -6]]));
-  const flat = new Shape().fill(new Float32Array([-1, 0, -1, -1, -1, 0, 1, 0, -1, 1, -1, 0, 1, 0, 1, 1, 1, 0, -1, 0, 1, -1, 1, 0]), new Uint32Array([0, 1, 2, 0, 2, 3]));
   const wall = new Shape().fill(new Float32Array([-1, -1, 0, -1, -1, 0, 1, -1, 0, 1, -1, 0, 1, 1, 0, 1, 1, 0, -1, 1, 0, -1, 1, 0]), new Uint32Array([0, 1, 2, 0, 2, 3]));
-  const stream = new Shape(), tail = new Shape(), pool = new Shape(), threads = [0, 1, 2, 3, 4].map(() => new Shape());
-
-  // MARK: the letters
   const STEP = .5;
-  const read = async night => {
-    const reply = await fetch(`${home}words/${night ? "night" : "day"}-klawz.letters`); if (!reply.ok) throw new Error("no letters");
+  const read = async (name, night) => {
+    const reply = await fetch(`${home}words/${night ? "night" : "day"}-${name}.letters`); if (!reply.ok) throw new Error("no letters");
     const buffer = await new Response(reply.body.pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer(), v = new DataView(buffer); let at = 0;
     const float = () => (at += 4, v.getFloat32(at - 4, true)), count = () => (at += 4, v.getUint32(at - 4, true));
     const numbers = n => { const o = new Int16Array(buffer, at, n).slice(); at += n * 2; for (let i = 1; i < n; i++) o[i] += o[i - 1]; return o; };
@@ -178,12 +119,12 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
         for (let k = 1; k < shape.length - 1; k++) order.push(shape[0], shape[k], shape[k + 1]); if (ends.length === 2) edges.push(ends); }
       const bottom = new Map(), below = i => { if (!bottom.has(i)) { bottom.set(i, points.length / 6); points.push(points[i * 6], points[i * 6 + 1], -base, points[i * 6 + 3], points[i * 6 + 4], points[i * 6 + 5]); } return bottom.get(i); };
       for (const [a, b] of edges) { const c = below(a), d = below(b); order.push(a, c, b, b, c, d); }
-      let low = 0, feet = 0; for (let k = 0; k < points.length; k += 6) low = min(low, points[k + 1]); let sum = 0; for (let k = 0; k < points.length; k += 6) if (points[k + 1] < low + 6) { sum += points[k]; feet++; }
-      letters.push({ x, y, low, foot: sum / feet, shape: new Shape().fill(new Float32Array(points), new Uint32Array(order)) });
+      letters.push({ x, y, shape: new Shape().fill(new Float32Array(points), new Uint32Array(order)) });
       // The flat letter, for its shadow.
       const mask = new ImageData(nx, ny); for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) if (D[r * nx + c] > 0) mask.data[((ny - 1 - r) * nx + c) * 4 + 3] = 255;
       const pic = document.createElement("canvas"); pic.width = nx; pic.height = ny; pic.getContext("2d").putImageData(mask, 0, 0); flats.push([pic, x + ox, y + oy, nx * STEP, ny * STEP]);
     }
+    if (name === "k") return { letters, paint: polish(night) }; // no shadow needed
     const room = 40, w = width + room * 2, h = height + room * 2, c2 = document.createElement("canvas"), k = 2; c2.width = w * k; c2.height = h * k; const c = c2.getContext("2d");
     c.shadowColor = night ? "rgba(0,0,0,.85)" : "rgba(122,15,36,.42)"; c.shadowOffsetY = h * k * 2;
     for (const blur of [18, 52]) { c.shadowBlur = blur; for (const [pic, x, y, pw, ph] of flats) c.drawImage(pic, (w / 2 + x) * k, (h / 2 - y - ph) * k - h * k * 2, pw * k, ph * k); }
@@ -192,88 +133,212 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
     return { letters, width, height, pic, picSize: [w / 2, h / 2], paint: polish(night), night };
   };
 
-  // MARK: the film
-  const FLOOR = -70, END = 3.4;
-  let word = null, began = 0, now = 0, lean = [0, 0], wanted = [0, 0], lens, tall, eye, size, above;
+  const show = (at, shape, place) => { gl.uniformMatrix4fv(at.view, false, place); gl.bindVertexArray(shape.vao); gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_INT, 0); };
+  return { build, read, show, wall };
+  };
+
+  // MARK: the opening
+  const LANDING = 1.15, HIT = 1.5, END = 2.55;
+  const CHANCES = "Z+kxt9mZbGQF/1VKm8+Qju2xC2IGFxIfpBljjqoOQfcZRHytjokPPSZXfLmPLkS9DqiIOQLo9zL0QyfJJRTZCucOhF77/q7w0PCQBTJQ3lZlYijXVR2jauVhRCEDAFIIpGSLEynJkDK8XbnHebD4Oexsz88xAi1ERCZrcPeRXxpTOxAsv2DSkM+wNZG9vESkiGwQOxGJh+8zcc0So1lVrLqw4sODTiu89HRRCP7KfarMRZwqX71XyEqi5YfyOIUaSZa+4xSItyzCn1xLapZyz+qAgOvL5ILTQyyZFqsS/QNinv/LMrWIiw6PMmyAnmLv/RKMFpkNScKC5Muct6L3z3KWopG1n8IskA5XAL6WSczRhfKH5TY4KFe9X1weDlCqfcqAeyx09LwNNwf34rC67mFroxLNqGg8h4kRTIcE46RE0fFQvBrPLZImqzgQO/W2QIOAcJ2sIfF8AjFOtmciOfgE8TigG7yxBRuZgItkxXeUjC8h7uG0rQAdNpi60Hwc3m8iSJqi0Fr7WLVb80bLvyonNsno0nSS1rO9SAlWgghdFVP95xKQ1wV3Q7pY0j+AhyksjiGQpa7p3LVsbV0awpC3nEp/jLVCgrfP4ngvzr3rziJmVvMOCznhalvzNmhOXRqoGxufc4kE7J2Ct8/ibZBVVTYqofYj8w4LOc+2C+MWkISN76gbGxwHOoCAg3a8gYptkFVOoitw9zUZpuR+z7YLL81UUkzIvPKqHAc6gHX16pzrAFZpS06iK3BpjZ1WqWJylnIvzVS0lqkAFGMVCooAdfXqVQ1DN7OtqzLQjWmNnRtZ5soIj9RdsbSWqQB+Q4l8f3/F+ONVDUM3cntv6Rz0STCBG1nm3Ale1cmqqm+SdX5DiWIT+3aMYOTkVxBye2/JDKSVHsb08QzcCV7VFEIx0IcdMEh9YhP7drVjSG895aKxl8kMpFFab95x06mZ3TEUQjG8iPoob+29SnOAtWNIqfa3Qkwp1aKZUVpv3tVANLkM5z90RbyI+ii33ZAh4+p1632p9rdSSx4R3tB45X3Y1UA0ZuT6TkPkM5kOZbdEvOeinUbBzxpw50ObDa7OdmYcwAh6EKm9hSBV6Ifuerg63gbs4sUfGng0ULAwbN7nQ9gN+M52ZhynCHoQ3wKMktBdil9ktm/eBgLitR8aeDQbsDBsaSf1UWUYGL1Q4aQIehDfj4yS0F38X2S2X7OEQLRIQFlBvrWwMGxpRvVRZRicvVDhpP68TVZxiAgvs29fZLZfDoRAtEhAWUG+r7omEDyQXfI/w2a9UOGkWLxNVnFQCC+zkYckfGAXt1wazgs=";
+  // Measured on a page 500 wide, with 541.5 in the middle. A wider page shows more around it.
+  const TEAR = `uniform float time, night, unit; uniform vec2 page; uniform sampler2D K, chances;
+    const float hit = 1.5; const float across[4] = float[4](132., 226., 316., 396.), top[4] = float[4](318., 232., 246., 345.), bottom[4] = float[4](800., 905., 890., 775.), broad[4] = float[4](15., 21., 19., 12.);
+    #define sat(x) clamp(x, 0.0, 1.0)
+    float chanceAt(int i) { return texelFetch(chances, ivec2(i, 0), 0).r; }
+    float fixedChance(float n) { return chanceAt(clamp(int(n) + 40, 0, 799)); }
+    float wander(float x) { float i = floor(x), f = x - i; f = f * f * (3. - 2. * f); return mix(fixedChance(i), fixedChance(i + 1.), f); }
+    float easeOut(float x) { return 1. - pow(1. - sat(x), 2.6); }
+    float straightPath(int k, float y) { float v = 540. - y; return 264. + (across[k] - 264.) * (1. + v * .00022) + v * .27 + v * v * .00016; }
+    float path(int k, float y) { return straightPath(k, y) + (wander(y * .012 + float(k) * 9.) - .5) * 9.; }`;
+  const PAGE = TEAR + `
+    out vec4 colour;
+    float speck(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
+    float grain(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + 1.), f.x), f.y); }
+    vec2 corner() { return (page - vec2(500, 1083)) / 2.; }
+    vec4 letter(vec2 at, float level) { vec2 u = at / page; if (u.x < 0. || u.y < 0. || u.x > 1. || u.y > 1.) return vec4(0); return textureLod(K, vec2(u.x, 1. - u.y), max(0., level - log2(unit * 2.358))); }
+    // The nearest tear: how far away its edge is (below zero: in the hole), on which side, how wide it is there.
+    struct Tear { float away, side, broad; int finger; };
+    Tear nearest(vec2 q) {
+      Tear t = Tear(1e4, 1., 0., 0);
+      for (int k = 0; k < 4; k++) {
+        float e = easeOut((time - hit - float(3 - k) * .028) / .27); if (e <= 0.) continue;
+        float a = top[k], b = mix(a, bottom[k], e), v = (q.y - a) / max(b - a, 1.); if (v <= 0. || v >= 1.) continue;
+        if (abs(q.x - straightPath(k, q.y)) > 110.) continue;
+        float w = broad[k] * pow(sin(3.14159265 * pow(v, .62)), .85) * (1. + .16 * easeOut((time - hit - .25) / .3)); if (w <= .02) continue;
+        float x = (q.x - path(k, q.y)) * .95, s = x < 0. ? -1. : 1., seed = float(k) * 17. + s * 5.;
+        float rough = ((wander(q.y * .045 + seed) - .5) * 9. + (wander(q.y * .16 + seed) - .5) * 4.5 + (wander(q.y * .6 + seed) - .5) * 1.8) * min(1., w / 11.);
+        float d = abs(x) - w - rough;
+        if (d < t.away) t = Tear(d, s, w, k); }
+      return t; }
+    float sparkle(vec2 d, float size) { d = abs(d) / size; return smoothstep(1.03, .9, sqrt(d.x + 1e-4) + sqrt(d.y + 1e-4)); }
+    // The whole page: paper, the K with its shadow, two sparkles.
+    vec3 wholePage(vec2 q, out float onK) {
+      bool n = night > .5; vec2 at = q + corner(); float g = sat((at.x / page.x + at.y / page.y) * .5);
+      vec3 a = n ? vec3(.150, .102, .172) : vec3(.984, .886, .898), b = n ? vec3(.072, .044, .084) : vec3(.965, .812, .835), c = n ? vec3(.030, .014, .036) : vec3(.914, .639, .690);
+      vec3 col = g < .5 ? mix(a, b, g * 2.) : mix(b, c, g * 2. - 1.);
+      col *= 1. + (grain(q * 1.3) - .5) * .035 + (grain(q * vec2(.35, .5)) - .5) * .02;
+      float shade = 0.;
+      if (letter(at + vec2(-9, -16), 7.).a > 0.) for (int i = 0; i < 12; i++) { float r = sqrt((float(i) + .5) / 12.) * 24., turn = float(i) * 2.4; shade += letter(at + vec2(-9, -16) + r * vec2(cos(turn), sin(turn)), 4.).a; }
+      col *= 1. - shade / 12. * (n ? .75 : .36);
+      vec4 k = letter(at, 0.); onK = k.a; col = col * (1. - k.a) + k.rgb;
+      float s = sat((time - 1.02) / .3); s *= 1. + .5 * sin(s * 3.14159265);
+      if (s > 0.) col = mix(col, vec3(1), max(sparkle(q - vec2(402, 392), 34. * s + .01), sparkle(q - vec2(440, 448), 16. * s + .01)));
+      return col; }
+    // The page with its torn edges: a pale rough rim, curled flaps, and shadows.
+    vec3 paper(vec2 q, Tear t) {
+      bool n = night > .5; float onK; vec3 col = wholePage(q, onK); if (t.away > 60.) return col;
+      float d = max(t.away, 0.), full = min(1., t.broad / 9.), seed = float(t.finger) * 31. + t.side * 7., bend = full * full * sat(1. - d / 30.);
+      col *= 1. - t.side * (onK > .5 ? (t.side < 0. ? 0. : .10) : .16) * bend * exp(-d / 15.) - .05 * bend * exp(-d / 34.);
+      col *= 1. + (wander((q.y + q.x * .9 * t.side) * .11 + seed) - .5) * .18 * bend * exp(-d / 20.) * (1. - onK);
+      if (onK > .5) {
+        float b = sat(d / (3.2 * full + .3)); if (b >= 1.) return col;
+        vec3 rim = n ? mix(vec3(.16, .12, .20), vec3(.86, .80, .94), b * b) : mix(vec3(.25, 0, .03), vec3(.93, .32, .38), b * b);
+        return t.side > 0. ? rim : rim * .55; }
+      float fibre = grain(vec2(q.x * .9 + q.y * .35, q.y * .22) * 1.5);
+      float rim = (t.side > 0. ? 2.5 + 15.3 * wander(q.y * .05 + seed) * wander(q.y * .19 + seed + 4.) : .8 + 2.6 * wander(q.y * .13 + seed)) * full + (grain(q * .8) - .5) * 2.2 * full;
+      float v = sat(d / max(rim, .01));
+      vec3 torn = (n ? vec3(.50, .44, .56) : vec3(1, .965, .955)) * (.80 + .13 * fibre + .09 * grain(q * 2.3)) * (t.side > 0. ? .86 + .14 * v : .97) * (.86 + .14 * smoothstep(0., .35, v));
+      float beyond = smoothstep(-.3, .3, d - rim);
+      col *= 1. - .16 * full * (1. - smoothstep(0., 2.4, d - rim));
+      float row = q.y / (62. + 22. * fixedChance(seed)) + fixedChance(seed + 2.), i = floor(row), f = row - i;
+      float luck = chanceAt(800 + t.finger * 48 + (t.side > 0. ? 24 : 0) + clamp(int(i), 0, 23));
+      float tongue = luck > (t.side < 0. ? .30 : .62) ? pow(f, 1.25) * (1. - smoothstep(.72, 1., f)) : 0.;
+      float flap = tongue * t.broad * (.65 + .75 * fixedChance(i + seed + 9.)), edge = flap + (wander(q.y * .4 + seed) - .5) * 1.6 * step(.02, tongue);
+      col *= 1. - .34 * smoothstep(1., 12., flap) * exp(-max(0., d - flap) / 6.);
+      col = mix(torn, col, beyond);
+      if (edge > 1.5) {
+        float b = sat(d / edge);
+        vec3 back = (n ? vec3(.38, .32, .44) : vec3(.995, .93, .93)) * (.62 + .50 * sin(3.14159265 * pow(b, .75)) - .18 * b * (t.side > 0. ? 1.5 : .6)) * (.93 + .12 * fibre);
+        col = mix(back, col, smoothstep(-.3, .3, d - edge)); }
+      return col; }
+    void main() {
+      vec2 p = vec2(gl_FragCoord.x * unit, page.y - gl_FragCoord.y * unit) - corner(); float since = time - hit, onK;
+      if (since <= 0.) { colour = vec4(sat(wholePage(p, onK)), 1); return; }
+      float jolt = exp(-since * 11.) * 6.; vec2 q = p + vec2(sin(since * 85.) * jolt + jolt * .5, -cos(since * 70.) * jolt);
+      Tear t = nearest(q); float here = smoothstep(-unit * .7, unit * .7, t.away);
+      colour = here > 0. ? vec4(sat(paper(q, t)), 1) * here : vec4(0);
+      if (here < 1.) { // What the page throws onto the site behind it.
+        float shade = 0.;
+        for (int i = 0; i < 8; i++) { float r = float(i + 1) / 8.; shade += smoothstep(-1. - 5. * r, 1. + 5. * r, nearest(q - vec2(12, 19.5) * r).away); }
+        colour.a += (1. - here) * .72 * pow(shade / 8., .75); }
+      colour = min(colour, 1.); }`;
+  // Crumbs of paper, each on its own little square.
+  const CRUMB = [TEAR + `out vec2 at; flat out float size; flat out vec3 paint; flat out int number;
+    void main() { int i = gl_InstanceID, k = i % 4; float n = float(i), r1 = fixedChance(n + 20.), r2 = fixedChance(n + 70.), r3 = fixedChance(n + 130.);
+      float y = mix(top[k], bottom[k], r1), a = time - hit - .03 - r1 * .2, turn = r2 * 6. + a * (r3 - .5) * 16.;
+      number = i; size = 1.2 + 3. * r3 * r3; at = (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.) * 7.;
+      paint = (night > .5 ? vec3(.55, .48, .62) : r1 > .5 ? vec3(.95, .76, .80) : vec3(1, .96, .95)) * (.8 + .25 * r2);
+      vec2 d = vec2(at.x, at.y * (.3 + .7 * abs(cos(a * 9. + r1 * 6.)))); d = vec2(cos(turn) * d.x - sin(turn) * d.y, sin(turn) * d.x + cos(turn) * d.y);
+      d += vec2(path(k, y) + (r2 - .6) * 230. * a, y + (60. - r3 * 190.) * a + 900. * a * a) + (page - vec2(500, 1083)) / 2.;
+      gl_Position = a <= 0. ? vec4(2, 2, 0, 1) : vec4(d.x / page.x * 2. - 1., 1. - d.y / page.y * 2., 0, 1); }`,
+    TEAR + `in vec2 at; flat in float size; flat in vec3 paint; flat in int number; out vec4 colour;
+    void main() { float away = abs(at.x) + abs(at.y) * 1.5 - size * (1. + .5 * wander(atan(at.y, at.x) * 2. + float(number))); colour = vec4(min(paint, 1.), 1) * (1. - smoothstep(-.3, .3, away)); }`];
+
+  let playing = false;
+  /// Calls `ready` once the first picture is drawn, and `done` when the page is torn or something is missing.
+  const play = async () => {
+    if (playing) return; playing = true;
+    const old = document.getElementById("opening"), canvas = old.cloneNode(); old.replaceWith(canvas); // a used canvas can't start again
+    root.classList.add("opening"); const asked = performance.now(); let over = false, gl;
+    const end = () => { if (over) return; over = true; canvas.classList.add("away"); try { sessionStorage.klawz = 1; } catch {}
+      for (const e of ["wheel", "touchmove", "keydown"]) removeEventListener(e, end);
+      setTimeout(() => { root.classList.remove("opening"); canvas.className = ""; playing = false; gl?.getExtension("WEBGL_lose_context")?.loseContext(); }, 450); };
+    canvas.addEventListener("click", end); for (const e of ["wheel", "touchmove", "keydown"]) addEventListener(e, end, { passive: true }); // for whoever is in a hurry
+    try {
+      gl = canvas.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true }); if (!gl || !window.DecompressionStream) return end();
+      const night = dark.matches, { build, read, show } = letters3D(gl), k = await read("k", night); if (over) return;
+      const sheet = build("in vec3 place, facing; void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }", PAGE), crumbs = build(...CRUMB), empty = gl.createVertexArray();
+      const near = (kind, how) => { for (const s of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, s, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, how); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, kind); };
+      const luck = Uint8Array.from(atob(CHANCES), c => c.charCodeAt(0)), chances = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, chances); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, luck.length, 1, 0, gl.RED, gl.UNSIGNED_BYTE, luck); near(gl.NEAREST, gl.NEAREST);
+      // The K is drawn to its own picture, and stays as it is once it stands still.
+      let picture, soft, flat, w = 0, h = 0, unit, page, settled;
+      const fit = () => {
+        const box = canvas.getBoundingClientRect(), sharp = min(devicePixelRatio || 1, 2, sqrt(3e6 / (box.width * box.height))), W = Math.round(box.width * sharp), H = Math.round(box.height * sharp);
+        if (W === w && H === h) return; [w, h] = [canvas.width, canvas.height] = [W, H]; settled = false;
+        unit = max(500 / w, 640 / h); page = [w * unit, h * unit]; // on a wide screen the film fills the height
+        gl.deleteTexture(picture); picture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, picture); gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(max(w, h))) + 1, gl.RGBA8, w, h); near(gl.LINEAR, gl.LINEAR_MIPMAP_LINEAR);
+        soft ??= gl.createFramebuffer(); flat ??= gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, soft);
+        for (const [format, spot] of [[gl.RGBA8, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) { const store = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, store); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, format, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, spot, gl.RENDERBUFFER, store); }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, flat); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, picture, 0);
+      };
+      // Comes in five times as big, then shrinks and turns to face you.
+      const EYE = 330, drawK = time => {
+        const t = min(1, max(0, time / LANDING)), p = t * t * (3 - 2 * t), mix = (a, b) => a + (b - a) * p, wide = tan(17 * PI / 180) * page[0] / 500, tall = tan(17 * PI / 180) * page[1] / 500, n = 5, f = 3000;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, soft); gl.viewport(0, 0, w, h); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.useProgram(k.paint.p); gl.uniformMatrix4fv(k.paint.at.lens, false, new Float32Array([1 / wide, 0, 0, 0, 0, 1 / tall, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]));
+        const place = all(move(0, 0, -EYE * .2 ** (1 - p)), turnZ(mix(-.1, 0)), turnY(mix(-.75, .3)), turnX(mix(.08, -.16)), scale(1.3));
+        for (const l of k.letters) show(k.paint.at, l.shape, mul(place, move(l.x, l.y, 0)));
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, soft); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, flat); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, picture); gl.generateMipmap(gl.TEXTURE_2D); settled = t === 1;
+      };
+      const use = (o, time) => { gl.useProgram(o.p); gl.uniform1f(o.at.time, time); gl.uniform1f(o.at.night, night ? 1 : 0); gl.uniform1f(o.at.unit, unit); gl.uniform2f(o.at.page, ...page); gl.uniform1i(o.at.K, 0); gl.uniform1i(o.at.chances, 1); };
+      const draw = time => {
+        fit(); gl.activeTexture(gl.TEXTURE0); if (!settled) drawK(time);
+        gl.bindTexture(gl.TEXTURE_2D, picture); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, chances); gl.activeTexture(gl.TEXTURE0);
+        gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(empty);
+        const slow = time < HIT ? time : HIT + (time - HIT) * .6; // the tear runs a little slower than it was drawn
+        use(sheet, slow); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (slow > HIT) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); use(crumbs, slow); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 44); }
+      };
+      draw(0); await word3D; // so the name is there when the page tears
+      if (over) return; if (performance.now() - asked > 3500) return end(); // never keep anyone waiting
+      let began = 0; canvas.classList.add("live");
+      const frame = now => { if (over) return; began ||= now; const time = (now - began) / 1000; draw(time); if (time >= END) end(); else requestAnimationFrame(frame); };
+      window.claws = time => { over = true; canvas.classList.add("live"); draw(time); }; // to look at one moment
+      requestAnimationFrame(frame);
+    } catch (e) { console.warn(e); end(); }
+  };
+
+  // MARK: the name
+  let named; const word3D = Promise.race([new Promise(done => named = done), new Promise(done => setTimeout(done, 2500))]);
+  const name = () => {
+  const canvas = document.getElementById("name"), hero = document.getElementById("hero"), place = document.getElementById("place");
+  const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true });
+  if (!gl || !window.DecompressionStream) return named(); // the picture of the name stays
+  const { build, read, show, wall } = letters3D(gl);
+  // The blurred word behind the word.
+  const print = build(`in vec3 place, facing; uniform mat4 view, lens; out vec2 at; void main() { at = facing.xy * 0.5 + 0.5; gl_Position = lens * view * vec4(place, 1.0); }`,
+    `in vec2 at; uniform sampler2D pic; uniform float strength; out vec4 colour; void main() { colour = texture(pic, at) * strength; }`);
+
+
+  let word = null, began = 0, now = 0, lean = [0, 0], wanted = [0, 0], lens, tall, eye;
   const fit = () => {
     const box = canvas.getBoundingClientRect(), sharp = min(devicePixelRatio || 1, 2); canvas.width = box.width * sharp; canvas.height = box.height * sharp;
     const shape = box.width / box.height, spot = place.getBoundingClientRect(), one = spot.width / 372; tall = box.height / one; eye = tall / 2 / Math.tan(14 * PI / 180);
-    const middle = [spot.left + spot.width / 2 - box.left, spot.top + spot.height * .42 - box.top]; above = middle[1] / one;
-    size = min(1.15, max(.6, (above - 55) / 110)); // as big as the room above the name allows
+    const middle = [spot.left + spot.width / 2 - box.left, spot.top + spot.height * .42 - box.top];
     const f = 1 / Math.tan(14 * PI / 180), near = eye / 10, far = eye * 3; lens = new Float32Array([f / shape, 0, 0, 0, 0, f, 0, 0, 1 - middle[0] / box.width * 2, middle[1] / box.height * 2 - 1, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
     gl.viewport(0, 0, canvas.width, canvas.height);
   };
-  const thick = (s, length, neck, bulb, top) => {
-    const hold = neck + (top - neck) * exp(-((s / 9) ** 2)), x = s - (length - bulb); if (x > 0) return sqrt(max(0, bulb * bulb - x * x));
-    const r = bulb / (1 + (x / (bulb * 1.5)) ** 2) ** 1.6, k = 2.5, h = max(k - abs(hold - r), 0) / k; return max(hold, r) + h * h * k * .25 * ramp(-x, 0, 4);
-  };
-  const puddle = t => {
-    const grow = 1 - (1 - ramp(t, 1.04, 1.9)) ** 2.4, drink = smooth(t, 2.25, 2.95), r0 = 84 * grow * (1 - drink) + .01, wide = 1 + 1.35 * smooth(t, 1.12, 1.72), hit = ramp(t, 1.04, 1.12) * (1 - ramp(t, 1.7, 2.2)), high = min(5.5, r0 * .3);
-    if (grow <= 0 || drink >= 1) return { spread: drink * 60 * (grow > 0), wide, gone: true };
-    const edge = a => 1 + .05 * sin(2 * a + .6) + .035 * sin(3 * a + 2.1) + .02 * sin(5 * a), inner = p => 1 - smooth(p, .55, 1);
-    const height = p => { const r = p * r0; return high * sqrt(max(0, 1 - p ** 7)) * (1 + .16 * (1 - p * p)) + (sin(r * .42 - (t - 1.05) * 24) * exp(-r * .045) * smooth(r, 3, 12) * 1.1 * inner(p) + 5 * exp(-r * r / 60) * (1 - ramp(t, 1.7, 1.9))) * hit; };
-    const rings = 52, sides = 72, p = new Float32Array((rings + 1) * (sides + 1) * 6); let k = 0;
-    for (let i = 0; i <= rings; i++) { const q = 1 - (1 - i / rings) ** 1.7, h = height(q), a1 = max(0, q - .004), a2 = min(1, q + .004), slope = i === rings ? -40 : (height(a2) - height(a1)) / ((a2 - a1) * r0), into = 1 - smooth(q, .97, 1);
-      for (let j = 0; j <= sides; j++) { const a = j / sides * 2 * PI, r = q * r0 * edge(a); let nx = -cos(a) * slope / wide, ny = 1, nz = -sin(a) * slope, m = Math.hypot(nx, ny, nz); nx = nx / m + (cos(a) * q * r0 * .009 + .05) * into; ny /= m; nz = nz / m + (.72 + sin(a) * q * r0 * .008) * into; m = Math.hypot(nx, ny, nz);
-        p.set([cos(a) * r * wide, h, sin(a) * r * .8, nx / m, ny / m, nz / m], k); k += 6; } }
-    pool.fill(p, grid(rings + 1, sides)); return { spread: r0 + 14, wide };
-  };
   const draw = () => {
-    const t = min(began ? (now - began) / 1000 : END, 1e4), film = min(t, END), { paint, night } = word;
+    const t = (now - began) / 1000, { paint } = word, page = move(0, 0, -eye);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const camera = move(0, 0, -eye), page = camera, world = all(page, turnX(.26));
     const use = o => { gl.useProgram(o.p); gl.uniformMatrix4fv(o.at.lens, false, lens); return o.at; };
-    const show = (at, shape, place) => { gl.uniformMatrix4fv(at.view, false, place); gl.bindVertexArray(shape.vao); gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_INT, 0); };
-    // the word on the page
-    const arrived = smooth(film, 2.3, 3.2);
-    if (arrived > 0) { gl.depthMask(false); const at = use(print); gl.bindTexture(gl.TEXTURE_2D, word.pic); gl.uniform1f(at.strength, arrived); show(at, wall, all(page, move(4, -7, -26), scale(...word.picSize))); gl.depthMask(true); }
-    const mouth = above - 80 * size, drop = mouth - FLOOR;
-    if (film < END) {
-      // Nobody sees the floor, but it hides the letters while they are still under the pool.
-      let at = use(round); gl.colorMask(false, false, false, false); gl.uniform1f(at.strength, 0); show(at, flat, all(world, move(0, FLOOR - .6, 0), scale(1500))); gl.colorMask(true, true, true, true);
-      const p = puddle(film);
-      if (p.spread > 1) { gl.depthMask(false); gl.uniform1f(at.strength, (night ? .55 : .4) * (1 - arrived)); gl.uniform3fv(at.ink, night ? [0, 0, 0] : [.48, .06, .14]); show(at, flat, all(world, move(3, FLOOR - .3, 3), scale(p.spread * p.wide, 1, p.spread * .88))); gl.depthMask(true); }
-      at = use(paint); if (!p.gone) show(at, pool, mul(world, move(0, FLOOR, 0)));
-      const away = smooth(film, 2.1, 2.8), slide = (1 - ramp(film, 0, .4)) ** 3 * 160 + away * 40, lift = away * above * 1.6;
-      if (away < 1) {
-        const tap = all(world, move(slide, mouth + lift, 0), scale(size)), grip = all(tap, move(56, PIPE + 35, 0), turnY(.35 + 2.2 * (smooth(film, .15, .6) - smooth(film, 1.4, 1.8))));
-        show(at, pipe, tap); show(at, valve, mul(tap, move(56, PIPE, 0))); show(at, knob, grip); show(at, arm, mul(grip, turnZ(PI / 2))); show(at, arm, all(grip, turnY(PI / 2), turnZ(PI / 2)));
-        const swell = smooth(film, .3, .8), fall = ramp(film, .72, 1.08), cut = ramp(film, 1.5, 1.74), here = all(world, move(slide, mouth + lift, 0));
-        if (cut > 0) {
-          const back = 7 + 26 * exp(-9 * (film - 1.5)) * abs(cos((film - 1.5) * 16)); show(at, hanging(stream, 0, back, s => thick(s, back, 5 * size, 5.5 * size, 6.5 * size)), here);
-          if (cut < 1) { const top = 24 + (drop - 24) * cut * cut; show(at, hanging(tail, top, drop + 1, s => { const e = min(1, (s - top) / 9); return (3.4 - 1.4 * cut) * sqrt(max(0, 1 - (1 - e) ** 2)) + 7 * exp(-(drop - s) / 5) * (1 - cut); }), all(world, move(0, mouth, 0))); }
-        } else if (swell > 0) {
-          const long = 3 + 21 * swell + (drop - 24) * fall * fall, landed = ramp(film, 1.05, 1.16), neck = (6.2 - 4.2 * smooth(film, .7, .95) + 2.2 * smooth(film, 1.05, 1.3)) * size;
-          show(at, hanging(stream, 0, long, s => thick(s, long + landed * 22 * size, neck, (4 + 6.5 * swell) * size * (1 - landed * .6), 6.5 * size) * (1 + .12 * landed * sin(s * .16 - film * 26) * smooth(s, 8, 40)) + 8 * landed * exp(-(drop - s) / 5)), here);
-        }
-      }
-    }
-    // The letters rise from the middle outwards, a bit too far, then settle and keep swaying.
-    const at = use(paint), turnedBy = [-.2 + lean[1] * .16, .2 * smooth(film, 2, 3.2) + lean[0] * .3];
+    gl.depthMask(false); let at = use(print); gl.bindTexture(gl.TEXTURE_2D, word.pic); gl.uniform1f(at.strength, 1); show(at, wall, all(page, move(4, -7, -26), scale(...word.picSize))); gl.depthMask(true);
+    // Every letter keeps swaying, one after the other.
+    at = use(paint);
     word.letters.forEach((l, i) => {
-      const from = 1.52 + abs(i - 2) * .12, rise = film >= END ? 1 : ramp(film, from, from + 1.25); if (rise <= 0) return;
-      const spring = 1 - exp(-5.2 * rise) * cos(rise * 7.2) + exp(-5.2) * cos(7.2) * rise, speed = exp(-5.2 * rise) * (1 - rise), wait = 2.6 + i * .22;
-      const sway = still.matches || t < wait ? 0 : .17 * (1 - cos((t - wait) / 1.9 * PI)) , y = l.y - (150 + l.y) * (1 - spring);
-      show(at, l.shape, all(page, turnX(turnedBy[0]), turnY(turnedBy[1]), move(l.x, y, 0), turnX(sway * .15), turnY(-.17 + sway - .6 * (1 - rise) ** 2), scale(1 - .16 * speed, 1 + .3 * speed, 1 - .16 * speed)));
-      const pull = ramp(film, from + .14, from + .5); if (film >= END || pull <= 0 || pull >= 1) return;
-      const foot = [l.x + l.foot, y + l.low + 4], long = foot[1] - FLOOR; if (long < 1) return;
-      const thin = 4 * (1 - pull) ** 1.3 + .25; show(at, hanging(threads[i], 0, long + 1, s => thin * (1 + .9 * exp(-s / 7) + 1.5 * exp(-(long - s) / 6))), all(world, move(foot[0], FLOOR + long, 4)));
+      const wait = i * .22, sway = still.matches || t < wait ? 0 : .17 * (1 - cos((t - wait) / 1.9 * PI));
+      show(at, l.shape, all(page, turnX(-.2 + lean[1] * .16), turnY(.2 + lean[0] * .3), move(l.x, l.y, 0), turnX(sway * .15), turnY(-.17 + sway)));
     });
   };
 
-  // MARK: running, only while somebody can see it
+  // Running, only while somebody can see it.
   let seen = true, running = false;
-  const frame = time => { now = time; began ||= time + 200; if (still.matches) began = now - END * 1000; for (const k of [0, 1]) lean[k] += (wanted[k] - lean[k]) * .06; draw();
+  const frame = time => { now = time; began ||= time; for (const k of [0, 1]) lean[k] += (wanted[k] - lean[k]) * .06; draw();
     if (seen && !document.hidden && !still.matches) requestAnimationFrame(frame); else running = false; };
   const run = () => { if (word && !running) { running = true; requestAnimationFrame(frame); } };
-  const load = async () => { try { const night = dark.matches, new_ = await read(night); if (night !== dark.matches) return; word = new_; hero.classList.add("live"); run(); } catch (e) { console.warn(e); hero.classList.remove("live"); } };
+  const load = async () => { try { const night = dark.matches, new_ = await read("klawz", night); if (night !== dark.matches) return; word = new_; draw(); hero.classList.add("live"); run(); } catch (e) { console.warn(e); hero.classList.remove("live"); } named(); };
   new ResizeObserver(() => { fit(); if (word) { draw(); run(); } }).observe(canvas);
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) run(); }).observe(canvas);
   document.addEventListener("visibilitychange", run); dark.addEventListener("change", load); still.addEventListener("change", run);
   addEventListener("pointermove", e => { wanted = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; }, { passive: true });
-  canvas.addEventListener("click", () => { if (word && now - began > END * 1000) { began = now; run(); } });
+  canvas.addEventListener("click", () => { if (!still.matches) play(); }); // once more
   fit(); load();
-  window.klawz = { at: s => { seen = false; began = now - s * 1000; draw(); } }; // to look at one moment
+  };
+
+  if (root.classList.contains("opening")) play();
+  name();
 })();
 
 // The three tiles lean towards the pointer.
