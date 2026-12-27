@@ -2,7 +2,7 @@
 :root.dark{color-scheme:dark;--paper:#0c070e;--top:#1b1220;--card:#1c1320;--ink:#f8f0f6;--soft:#f8f0f6ab;--accent:#e6d3f0;--on:#1c0d1e;--rim:#4a3a56;--shade:#000b}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%;overflow-x:clip}
 /* The same paper as in the app. The words are drawn (letters.swift), so this font is only for the few signs that are not. */
-body{margin:0;position:relative;overflow-x:clip;color:var(--ink);background:var(--paper) linear-gradient(var(--top),var(--paper)) 0 0/100% 1100px no-repeat;font:19px/1.4 ui-serif,Georgia,serif}
+body{margin:0;min-height:100vh;position:relative;overflow-x:clip;color:var(--ink);background:var(--paper) linear-gradient(var(--top),var(--paper)) 0 0/100% 1100px no-repeat;font:19px/1.4 ui-serif,Georgia,serif}
 :root:not(.dark) body:before{content:"";position:absolute;inset:0;z-index:-1;background:url(art/paper-grain.png);opacity:.5;mix-blend-mode:multiply}
 a{color:inherit}img{display:block;max-width:100%}h1,h2,p,ul{margin:0;padding:0;font-weight:400}
 [lang]{display:none}html[data-l=en] [lang=en],html[data-l=tr] [lang=tr],html[data-l=ru] [lang=ru],html[data-l=kk] [lang=kk]{display:block}
@@ -44,13 +44,21 @@ box-shadow:inset 0 2px 1px var(--glint),inset 2px 0 2px -1px var(--glint),inset 
 .cards img{width:86px;margin:0 0 20px -4px;transform:translateZ(46px);filter:drop-shadow(0 14px 10px var(--shade))}.cards h2{transform:translateZ(24px)}.cards p{transform:translateZ(14px)}
 @media(prefers-reduced-motion:reduce){.cards li{animation:none}}
 .cards h2{font-size:28px}.cards p{font-size:18px;color:var(--soft);margin-top:14px}
-#end{position:relative;padding:120px 24px 40px;text-align:center}#end h2{font-size:clamp(30px,4.4vw,58px)}#end .t svg,.one .t svg{margin-inline:auto}#end .buttons{justify-content:center}
+#end{position:relative;padding:120px 24px 40px;text-align:center}#end h2{font-size:clamp(30px,4.4vw,58px)}#end .t svg,.one .t svg{margin-inline:auto}#end p{margin:22px 0 0;opacity:.65}#end .buttons{justify-content:center}
 footer{margin-top:90px;font-size:17px;color:var(--soft)}footer a{display:inline-block;padding:14px;text-decoration:none}
 @media(max-width:860px){#hero{grid-template-columns:minmax(0,1fr);gap:34px;padding:0 24px;min-height:0}#hero canvas{height:620px;-webkit-mask:none;mask:none}.first{padding:84px 0 0}.board{height:600px}.phone{width:min(50%,250px)}.cards{grid-template-columns:minmax(0,1fr);gap:34px;padding:0 24px;margin-top:50px}.pill{padding:0 26px}}
 
 .one{position:relative;max-width:520px;margin:0 auto;padding:26px 20px 60px;text-align:center}
 .logo{display:inline-block;padding:4px}.logo img{width:190px}.one h1{font-size:34px;margin-top:20px}
 .hello{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:12px}.look{width:100%;height:auto;border-radius:18px;margin-top:24px;box-shadow:0 24px 50px -16px var(--shade)}
+/* The recipe: a thick, soft tile like the ones on the home page, but it stands still, so it is easy to read. */
+.recipe{margin-top:30px;padding:26px 14px 30px;border-radius:30px;background:var(--tile);box-shadow:inset 0 2px 1px var(--glint),inset 2px 0 2px -1px var(--glint),inset 0 -14px 22px -12px var(--under),0 2px 0 var(--side1),0 5px 0 var(--side2),0 8px 0 var(--side3),0 40px 46px -18px var(--shade),0 16px 22px -10px var(--shade)}
+.recipe h2{font-size:28px}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:22px}
+.show{height:58px;display:flex;justify-content:center;align-items:flex-end}.recipe h3{margin:14px 0 0;font-size:12px;color:var(--soft)}.recipe .three p{font-size:17px;margin-top:7px}
+.nail{height:58px;filter:drop-shadow(0 5px 4px var(--shade))}.edge{stroke:var(--ink);stroke-opacity:.22}
+.bars{gap:6px}.bars i{width:10px;border-radius:5px;background:var(--rim);box-shadow:inset 1px 1px 1px var(--glint)}.bars .on{background:var(--main)}
+.drops{align-items:center}.drops i{width:34px;height:34px;border-radius:50%;margin-left:-10px;background-image:radial-gradient(ellipse 28% 17% at 34% 24%,#fffc,#fff0),radial-gradient(circle at 36% 28%,#fff5,#fff0 45%,#0003);box-shadow:0 0 0 1px #0002,0 5px 6px -1px var(--shade)}.many i{width:29px;height:29px;margin-left:-14px}.drops i:first-child{margin-left:0}
+.about{margin-top:56px;color:var(--soft)}.about .buttons{justify-content:center;color:var(--ink)}
 .small{font-size:16px;color:var(--soft);margin-top:18px}.small a{display:inline-block;text-decoration:none}
 
 /* The opening. The empty page shows until the film has its first picture. If that never comes, it goes away by itself. */
