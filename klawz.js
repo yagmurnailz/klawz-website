@@ -23,7 +23,7 @@
       gl.attachShader(p, s);
     }
     gl.bindAttribLocation(p, 0, "place"); gl.bindAttribLocation(p, 1, "facing"); gl.linkProgram(p);
-    const at = {}; for (const n of ["view", "lens", "strength", "ink", "time", "night", "page", "unit", "K", "chances"]) at[n] = gl.getUniformLocation(p, n);
+    const at = {}; for (const n of ["view", "lens", "strength", "ink", "time", "night", "page", "unit", "seen", "K", "chances"]) at[n] = gl.getUniformLocation(p, n);
     return { p, at };
   };
   const body = `in vec3 place, facing; uniform mat4 view, lens; out vec3 n, w;
@@ -95,8 +95,8 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
       if (order !== this.last) { gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW); this.last = order; this.count = order.length; } return this; }
   }
   const wall = new Shape().fill(new Float32Array([-1, -1, 0, -1, -1, 0, 1, -1, 0, 1, -1, 0, 1, 1, 0, 1, 1, 0, -1, 1, 0, -1, 1, 0]), new Uint32Array([0, 1, 2, 0, 2, 3]));
-  const STEP = .5;
   const read = async (name, night) => {
+    const STEP = name === "k-fine" ? .25 : .5; // the opening shows the K so big that the usual steps would look like saw teeth
     const reply = await fetch(`${home}words/${night ? "night" : "day"}-${name}.letters`); if (!reply.ok) throw new Error("no letters");
     const buffer = await new Response(reply.body.pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer(), v = new DataView(buffer); let at = 0;
     const float = () => (at += 4, v.getFloat32(at - 4, true)), count = () => (at += 4, v.getUint32(at - 4, true));
@@ -123,7 +123,7 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
       const mask = new ImageData(nx, ny); for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) if (D[r * nx + c] > 0) mask.data[((ny - 1 - r) * nx + c) * 4 + 3] = 255;
       const pic = document.createElement("canvas"); pic.width = nx; pic.height = ny; pic.getContext("2d").putImageData(mask, 0, 0); flats.push([pic, x + ox, y + oy, nx * STEP, ny * STEP]);
     }
-    if (name === "k") return { letters, paint: polish(night) }; // no shadow needed
+    if (name === "k-fine") return { letters, paint: polish(night) }; // no shadow needed
     const room = 40, w = width + room * 2, h = height + room * 2, c2 = document.createElement("canvas"), k = 2; c2.width = w * k; c2.height = h * k; const c = c2.getContext("2d");
     c.shadowColor = night ? "rgba(0,0,0,.85)" : "rgba(122,15,36,.42)"; c.shadowOffsetY = h * k * 2;
     for (const blur of [18, 52]) { c.shadowBlur = blur; for (const [pic, x, y, pw, ph] of flats) c.drawImage(pic, (w / 2 + x) * k, (h / 2 - y - ph) * k - h * k * 2, pw * k, ph * k); }
@@ -137,10 +137,10 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
   };
 
   // MARK: the opening
-  const LANDING = 1.15, HIT = 1.5, END = 2.55;
+  const LANDING = 1.15, HIT = 1.5, END = 2.55, gently = x => { const t = min(1, max(0, x)); return t * t * (3 - 2 * t); };
   const CHANCES = "Z+kxt9mZbGQF/1VKm8+Qju2xC2IGFxIfpBljjqoOQfcZRHytjokPPSZXfLmPLkS9DqiIOQLo9zL0QyfJJRTZCucOhF77/q7w0PCQBTJQ3lZlYijXVR2jauVhRCEDAFIIpGSLEynJkDK8XbnHebD4Oexsz88xAi1ERCZrcPeRXxpTOxAsv2DSkM+wNZG9vESkiGwQOxGJh+8zcc0So1lVrLqw4sODTiu89HRRCP7KfarMRZwqX71XyEqi5YfyOIUaSZa+4xSItyzCn1xLapZyz+qAgOvL5ILTQyyZFqsS/QNinv/LMrWIiw6PMmyAnmLv/RKMFpkNScKC5Muct6L3z3KWopG1n8IskA5XAL6WSczRhfKH5TY4KFe9X1weDlCqfcqAeyx09LwNNwf34rC67mFroxLNqGg8h4kRTIcE46RE0fFQvBrPLZImqzgQO/W2QIOAcJ2sIfF8AjFOtmciOfgE8TigG7yxBRuZgItkxXeUjC8h7uG0rQAdNpi60Hwc3m8iSJqi0Fr7WLVb80bLvyonNsno0nSS1rO9SAlWgghdFVP95xKQ1wV3Q7pY0j+AhyksjiGQpa7p3LVsbV0awpC3nEp/jLVCgrfP4ngvzr3rziJmVvMOCznhalvzNmhOXRqoGxufc4kE7J2Ct8/ibZBVVTYqofYj8w4LOc+2C+MWkISN76gbGxwHOoCAg3a8gYptkFVOoitw9zUZpuR+z7YLL81UUkzIvPKqHAc6gHX16pzrAFZpS06iK3BpjZ1WqWJylnIvzVS0lqkAFGMVCooAdfXqVQ1DN7OtqzLQjWmNnRtZ5soIj9RdsbSWqQB+Q4l8f3/F+ONVDUM3cntv6Rz0STCBG1nm3Ale1cmqqm+SdX5DiWIT+3aMYOTkVxBye2/JDKSVHsb08QzcCV7VFEIx0IcdMEh9YhP7drVjSG895aKxl8kMpFFab95x06mZ3TEUQjG8iPoob+29SnOAtWNIqfa3Qkwp1aKZUVpv3tVANLkM5z90RbyI+ii33ZAh4+p1632p9rdSSx4R3tB45X3Y1UA0ZuT6TkPkM5kOZbdEvOeinUbBzxpw50ObDa7OdmYcwAh6EKm9hSBV6Ifuerg63gbs4sUfGng0ULAwbN7nQ9gN+M52ZhynCHoQ3wKMktBdil9ktm/eBgLitR8aeDQbsDBsaSf1UWUYGL1Q4aQIehDfj4yS0F38X2S2X7OEQLRIQFlBvrWwMGxpRvVRZRicvVDhpP68TVZxiAgvs29fZLZfDoRAtEhAWUG+r7omEDyQXfI/w2a9UOGkWLxNVnFQCC+zkYckfGAXt1wazgs=";
   // Measured on a page 500 wide, with 541.5 in the middle. A wider page shows more around it.
-  const TEAR = `uniform float time, night, unit; uniform vec2 page; uniform sampler2D K, chances;
+  const TEAR = `uniform float time, night, unit, seen; uniform vec2 page; uniform sampler2D K, chances;
     const float hit = 1.5; const float across[4] = float[4](132., 226., 316., 396.), top[4] = float[4](318., 232., 246., 345.), bottom[4] = float[4](800., 905., 890., 775.), broad[4] = float[4](15., 21., 19., 12.);
     #define sat(x) clamp(x, 0.0, 1.0)
     float chanceAt(int i) { return texelFetch(chances, ivec2(i, 0), 0).r; }
@@ -177,8 +177,8 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
       col *= 1. + (grain(q * 1.3) - .5) * .035 + (grain(q * vec2(.35, .5)) - .5) * .02;
       float shade = 0.;
       if (letter(at + vec2(-9, -16), 7.).a > 0.) for (int i = 0; i < 12; i++) { float r = sqrt((float(i) + .5) / 12.) * 24., turn = float(i) * 2.4; shade += letter(at + vec2(-9, -16) + r * vec2(cos(turn), sin(turn)), 4.).a; }
-      col *= 1. - shade / 12. * (n ? .75 : .36);
-      vec4 k = letter(at, 0.); onK = k.a; col = col * (1. - k.a) + k.rgb;
+      col *= 1. - shade / 12. * (n ? .75 : .36) * seen;
+      vec4 k = letter(at, 0.) * seen; onK = k.a; col = col * (1. - k.a) + k.rgb;
       return col; }
     // The page with its torn edges: a pale rough rim, curled flaps, and shadows.
     vec3 paper(vec2 q, Tear t) {
@@ -207,16 +207,23 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
         vec3 back = (n ? vec3(.38, .32, .44) : vec3(.995, .93, .93)) * (.62 + .50 * sin(3.14159265 * pow(b, .75)) - .18 * b * (t.side > 0. ? 1.5 : .6)) * (.93 + .12 * fibre);
         col = mix(back, col, smoothstep(-.3, .3, d - edge)); }
       return col; }
+    // The satin behind the page: soft folds that sway a little. Not the site: pieces of a hand photo looked like hurt skin.
+    vec3 satin(vec2 q) {
+      bool n = night > .5; vec2 u = vec2(q.x * .82 - q.y * .30, q.x * .30 + q.y * .82) * .0165; float t = time * .5;
+      vec2 w = u + .55 * vec2(sin(u.y * .9 + t), sin(u.x * .7 - t * .8)); w += .28 * vec2(sin(w.y * 1.7 - t), sin(w.x * 1.9 + 1.3));
+      float fold = .5 + .5 * sin(w.x * 2.1 + .6 * sin(w.y * .8)), shine = pow(fold, 5.) * (.7 + .3 * sin(w.y * 1.3 + 2.));
+      vec3 deep = n ? vec3(.135, .090, .180) : vec3(.870, .520, .590), mid = n ? vec3(.430, .350, .530) : vec3(.965, .735, .775), light = n ? vec3(.930, .890, .985) : vec3(1, .975, .970);
+      return mix(mix(deep, mid, smoothstep(0., .8, fold)), light, sat(shine)); }
     void main() {
       vec2 p = vec2(gl_FragCoord.x * unit, page.y - gl_FragCoord.y * unit) - corner(); float since = time - hit, onK;
       if (since <= 0.) { colour = vec4(sat(wholePage(p, onK)), 1); return; }
       float jolt = exp(-since * 11.) * 6.; vec2 q = p + vec2(sin(since * 85.) * jolt + jolt * .5, -cos(since * 70.) * jolt);
       Tear t = nearest(q); float here = smoothstep(-unit * .7, unit * .7, t.away);
       colour = here > 0. ? vec4(sat(paper(q, t)), 1) * here : vec4(0);
-      if (here < 1.) { // What the page throws onto the site behind it.
+      if (here < 1.) { // What the page throws onto the satin behind it.
         float shade = 0.;
         for (int i = 0; i < 8; i++) { float r = float(i + 1) / 8.; shade += smoothstep(-1. - 5. * r, 1. + 5. * r, nearest(q - vec2(12, 19.5) * r).away); }
-        colour.a += (1. - here) * .72 * pow(shade / 8., .75); }
+        colour += (1. - here) * vec4(satin(p) * mix(vec3(1), night > .5 ? vec3(.28) : vec3(.60, .27, .34), pow(shade / 8., .75)), 1); }
       colour = min(colour, 1.); }`;
   // Crumbs of paper, each on its own little square.
   const CRUMB = [TEAR + `out vec2 at; flat out float size; flat out vec3 paint; flat out int number;
@@ -238,11 +245,11 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
     root.classList.add("opening"); const asked = performance.now(); let over = false, gl;
     const end = () => { if (over) return; over = true; canvas.classList.add("away"); try { sessionStorage.klawz = 1; } catch {}
       for (const e of ["wheel", "touchmove", "keydown"]) removeEventListener(e, end);
-      setTimeout(() => { root.classList.remove("opening"); canvas.className = ""; playing = false; gl?.getExtension("WEBGL_lose_context")?.loseContext(); }, 450); };
+      setTimeout(() => { root.classList.remove("opening"); canvas.className = ""; playing = false; gl?.getExtension("WEBGL_lose_context")?.loseContext(); }, 600); };
     canvas.addEventListener("click", end); for (const e of ["wheel", "touchmove", "keydown"]) addEventListener(e, end, { passive: true }); // for whoever is in a hurry
     try {
       gl = canvas.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true }); if (!gl || !window.DecompressionStream) return end();
-      const night = dark.matches, { build, read, show } = letters3D(gl), k = await read("k", night); if (over) return;
+      const night = dark.matches, { build, read, show } = letters3D(gl), k = await read("k-fine", night); if (over) return;
       const sheet = build("in vec3 place, facing; void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }", PAGE), crumbs = build(...CRUMB), empty = gl.createVertexArray();
       const near = (kind, how) => { for (const s of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, s, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, how); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, kind); };
       const luck = Uint8Array.from(atob(CHANCES), c => c.charCodeAt(0)), chances = gl.createTexture();
@@ -258,17 +265,17 @@ K_FN float3 klawzShadeNight(float3 n, float3 v, float wall) {
         for (const [format, spot] of [[gl.RGBA8, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) { const store = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, store); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, format, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, spot, gl.RENDERBUFFER, store); }
         gl.bindFramebuffer(gl.FRAMEBUFFER, flat); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, picture, 0);
       };
-      // Comes in five times as big, then shrinks and turns to face you.
+      // Comes in a little bigger, then shrinks and turns to face you. Never wider than the page.
       const EYE = 330, drawK = time => {
-        const t = min(1, max(0, time / LANDING)), p = t * t * (3 - 2 * t), mix = (a, b) => a + (b - a) * p, wide = tan(17 * PI / 180) * page[0] / 500, tall = tan(17 * PI / 180) * page[1] / 500, n = 5, f = 3000;
+        const t = min(1, max(0, time / LANDING)), p = gently(.12 + .88 * t), mix = (a, b) => a + (b - a) * p, wide = tan(17 * PI / 180) * page[0] / 500, tall = tan(17 * PI / 180) * page[1] / 500, n = 5, f = 3000;
         gl.bindFramebuffer(gl.FRAMEBUFFER, soft); gl.viewport(0, 0, w, h); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.useProgram(k.paint.p); gl.uniformMatrix4fv(k.paint.at.lens, false, new Float32Array([1 / wide, 0, 0, 0, 0, 1 / tall, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]));
-        const place = all(move(0, 0, -EYE * .2 ** (1 - p)), turnZ(mix(-.1, 0)), turnY(mix(-.75, .3)), turnX(mix(.08, -.16)), scale(1.3));
+        const place = all(move(0, 0, -EYE * (1 / 1.7) ** (1 - p)), turnZ(mix(-.06, 0)), turnY(mix(-.5, .3)), turnX(mix(.04, -.16)), scale(1.3));
         for (const l of k.letters) show(k.paint.at, l.shape, mul(place, move(l.x, l.y, 0)));
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, soft); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, flat); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, picture); gl.generateMipmap(gl.TEXTURE_2D); settled = t === 1;
       };
-      const use = (o, time) => { gl.useProgram(o.p); gl.uniform1f(o.at.time, time); gl.uniform1f(o.at.night, night ? 1 : 0); gl.uniform1f(o.at.unit, unit); gl.uniform2f(o.at.page, ...page); gl.uniform1i(o.at.K, 0); gl.uniform1i(o.at.chances, 1); };
+      const use = (o, time) => { gl.useProgram(o.p); gl.uniform1f(o.at.time, time); gl.uniform1f(o.at.night, night ? 1 : 0); gl.uniform1f(o.at.unit, unit); gl.uniform1f(o.at.seen, gently(time / .5)); gl.uniform2f(o.at.page, ...page); gl.uniform1i(o.at.K, 0); gl.uniform1i(o.at.chances, 1); };
       const draw = time => {
         fit(); gl.activeTexture(gl.TEXTURE0); if (!settled) drawK(time);
         gl.bindTexture(gl.TEXTURE_2D, picture); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, chances); gl.activeTexture(gl.TEXTURE0);
